@@ -172,7 +172,7 @@ func (it *itest) getCartEqualsREST(t *testing.T) {
 	if res.IsError {
 		t.Fatalf("get_cart returned a tool error: %+v", res.Content)
 	}
-	if want := restJSON(t, it.rest, "/carts/"+it.cartID); !reflect.DeepEqual(res.StructuredContent, want) {
+	if want := restJSON(t, it.rest, "/carts/"+it.cartID); !reflect.DeepEqual(plainJSON(res.StructuredContent.(map[string]any)), want) {
 		t.Fatalf("MCP cart differs from REST:\n mcp: %v\nrest: %v", res.StructuredContent, want)
 	}
 }
@@ -182,7 +182,7 @@ func (it *itest) listEqualsREST(t *testing.T) {
 	if res.IsError {
 		t.Fatalf("list_shopper_carts returned a tool error: %+v", res.Content)
 	}
-	got := res.StructuredContent.(map[string]any)["carts"]
+	got := plainJSON(res.StructuredContent.(map[string]any))["carts"]
 	if want := restJSON(t, it.rest, "/carts?shopperId=shopper-1"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("MCP list differs from REST:\n mcp: %v\nrest: %v", got, want)
 	}
