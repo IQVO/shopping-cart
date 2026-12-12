@@ -31,7 +31,7 @@ over it. There is no in-memory mode and no authentication: REST, A2A and MCP are
 unauthenticated fleet-wide.
 
 Packaged: a `Dockerfile` that builds every `cmd/*`, and the Helm chart
-`charts/shopping-cart` (the A2A and MCP components are off by default). The kind cluster
+`charts/shopping-cart` (the A2A and MCP components are off by default). The k3s cluster
 deploys it through warehouse-infra, which also ships a Grafana dashboard and
 alert rules for it ([Observability](/docs/operations/observability)).
 :::
