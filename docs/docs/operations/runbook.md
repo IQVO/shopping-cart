@@ -28,7 +28,7 @@ is [Before first release](/docs/operations/before-first-release).
 
 The chart is `charts/shopping-cart`, packaged by the `release` job as
 `oci://ghcr.io/iqvo/shopping-cart:<version>` with the image
-`ghcr.io/iqvo/shopping-cart:v<version>`. The kind cluster deploys it through the
+`ghcr.io/iqvo/shopping-cart:v<version>`. The k3s cluster deploys it through the
 warehouse-infra ArgoCD app with the local image `warehouse/shopping-cart`
 (`helm-values/shopping-cart.yaml` in warehouse-infra sets the three consumer
 groups, `deliveryPromise.url`, `database.existingSecret: shopping-cart-db`, the

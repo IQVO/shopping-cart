@@ -33,7 +33,7 @@ timestamps are placeholders.
 | lefthook | optional | `lefthook install` wires `fmt-check` + `vet` + `lint` at pre-commit and `make check` at pre-push |
 
 The fleet runs **one** Kafka broker, reachable at `localhost:9092` through the
-kind cluster's external access; the docker-compose Kafka is retired, and this
+k3s cluster's external access; the docker-compose Kafka is retired, and this
 repo ships no compose file. Point `KAFKA_BROKERS` at that broker. Postgres is
 yours to provide (below).
 
