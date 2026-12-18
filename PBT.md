@@ -45,3 +45,10 @@
 ## Findings
 
 - `decodeJSON` (REST) and the A2A `decodeStrict` accepted a body with a stray closing bracket (`{}}`) because `dec.More()` is false before `}`/`]`; fixed in its own commit, seeds in the fuzz targets.
+
+## Observations (behaviour kept; not changed by this PR)
+
+- **O1 - `AcceptRequotedOffers` on a cart without a destination bricks the cart.** `Cart.AcceptRequotedOffers` does not require a destination, but `Restore` (`checkQuoteState`) rejects "a quote needs a destination". So `POST /carts/{id}/delivery-requote-acceptances` on a fresh cart answers 2xx and stores a quote; every later load of that cart fails with `invalid snapshot` (500 for GET and every command). Reproduced through the use cases on the in-memory store. Found by `TestPropCartMatchesModel` (`Restore(Snapshot())` is the identity after every step). The fix is an API contract decision (reject with `ErrNoDestination`, or relax the `Restore` invariant), so the model does not drive the command in that one state (marked O1 in the test); every other state is covered.
+- **O2 - unmatched routes answer chi's plain text.** A path no route matches (for example an empty line segment, `PUT /carts/c/lines/`) gets chi's `404 page not found` as `text/plain`, not `application/problem+json`; unsupported methods likewise get a bodiless 405. `FuzzRoutes` allows exactly those two answers and requires JSON everywhere else.
+- Kafka consumers: with never-failing fakes every outcome of `HandleMessage` is `nil` or the poison classification (`errPoison`); no retryable error is allowed by the oracle (none found).
+- The MCP server and the A2A agent expose reads only (ADR 0009), so their fuzz targets assert the 4xx/not-found classes and never `internal-error`.
