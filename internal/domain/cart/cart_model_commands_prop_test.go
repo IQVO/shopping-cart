@@ -265,12 +265,6 @@ func (h *propHarness) genRequote(t *rapid.T) (offers []cart.QuotedOffer, invalid
 
 func (h *propHarness) requote(t *rapid.T) {
 	h.tick()
-	// Observation O1 (PBT.md): AcceptRequotedOffers on an OPEN cart without a destination stores a quote
-	// that Restore rejects ("a quote needs a destination"), so the cart can never be loaded again. Changing
-	// that is an API contract decision, so the model does not drive the command in that one state.
-	if h.m.dest == "" && h.m.state == cart.StateOpen {
-		return
-	}
 	offers, invalid := h.genRequote(t)
 	h.requoteOp(offers, invalid)
 }
@@ -280,6 +274,8 @@ func (h *propHarness) requoteOp(offers []cart.QuotedOffer, invalid bool) {
 	switch {
 	case h.closedErr() != nil:
 		want = cart.ErrCartClosed
+	case h.m.dest == "":
+		want = cart.ErrNoDestination
 	case invalid:
 		want = shared.ErrValidation
 	}
