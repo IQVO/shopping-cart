@@ -162,13 +162,14 @@ never hold a rule. The step-by-step flows are on
   its own requote replaced the offers. **Input:** `offers`, one per group, each
   with `offerId`, `groupNo`, `tier`, `deliverByEarliest`, `deliverByLatest`,
   `expiresAt`.
-- **Invariants:** the cart is `OPEN`; at least one offer; one offer per group and
-  distinct offer ids; each offer valid as above.
+- **Invariants:** the cart is `OPEN` and has a destination (as for `QuoteDelivery`:
+  a quote without one is a snapshot `Restore` refuses); at least one offer; one offer
+  per group and distinct offer ids; each offer valid as above.
 - **Effect:** the offers **replace** the quote and each is selected for its group,
   **without calling delivery-promise** (checkout re-verifies each offer before
   authorizing). A group keeps the line numbers of the previous quote's group of
   the same number; a single new group with no predecessor spans every line.
-- **Events:** none. **Errors:** `404`, `409`, `422` `validation-failed`.
+- **Events:** none. **Errors:** `404`, `409`, `422` `no-destination` or `validation-failed`.
 
 ## MergeInto
 

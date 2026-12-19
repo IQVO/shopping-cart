@@ -80,6 +80,9 @@ the model and the decisions are silent. Each is also reported as a `model_gap`.
   number; a single new group without predecessor spans every line; the unavailable
   tiers are dropped; `quotedAt` is the command's clock. It never calls delivery-promise
   and raises no event; checkout re-verifies every offer.
+  Like `QuoteDelivery` it needs a destination (`ErrNoDestination`, 422 `no-destination`):
+  a quote without one is a snapshot `Restore` refuses, so storing it would make the cart
+  unloadable.
 - **A12 Retention.** AbandonInactive abandons an OPEN cart idle for 30 days.
   PurgeAbandonedCarts deletes every cart that is NOT open (ABANDONED, CHECKED_OUT,
   MERGED) and was last changed 30 days ago or more, so an idle cart is gone about 60

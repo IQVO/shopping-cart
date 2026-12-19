@@ -79,7 +79,15 @@ Feature: A cart holds a delivery quote and the shopper's selection
     And the response field "checkoutReadiness.ready" is true
     And delivery-promise was called once with destination "787"
 
+  Scenario: Accepting requoted offers needs a destination and leaves the cart loadable
+    When I accept the requoted offer "re-1" NEXT_DAY for group 1 expiring in 20 minutes
+    Then the API answers 422
+    And the problem type is "no-destination"
+    And the response field "deliveryQuote" is not present
+    And the cart still has 1 line
+
   Scenario: An empty requoted set is refused
+    Given I set the destination "787"
     When I accept no requoted offers
     Then the API answers 422
     And the problem type is "validation-failed"
