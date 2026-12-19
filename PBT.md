@@ -52,3 +52,5 @@
 - **O2 - unmatched routes answer chi's plain text.** A path no route matches (for example an empty line segment, `PUT /carts/c/lines/`) gets chi's `404 page not found` as `text/plain`, not `application/problem+json`; unsupported methods likewise get a bodiless 405. `FuzzRoutes` allows exactly those two answers and requires JSON everywhere else.
 - Kafka consumers: with never-failing fakes every outcome of `HandleMessage` is `nil` or the poison classification (`errPoison`); no retryable error is allowed by the oracle (none found).
 - The MCP server and the A2A agent expose reads only (ADR 0009), so their fuzz targets assert the 4xx/not-found classes and never `internal-error`.
+
+- cloudevents.Decode tolerates member order and numbers beyond float64 inside `data` (harness-template decision 0003): the SDK failed the envelope, dropped the members after `data` or cut `data` short, so a valid event was rejected as not-a-CloudEvent. `cloudevents_order_test.go` pins it.
