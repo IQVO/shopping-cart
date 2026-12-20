@@ -98,6 +98,9 @@ func TestAcceptRequotedOffersWritesTheSelectionWithoutQuoting(t *testing.T) {
 
 func TestAcceptRequotedOffersOfASingleNewGroupSpansEveryLine(t *testing.T) {
 	c := withLine(t, withLine(t, newCart(t), "item-a", 1), "item-b", 1)
+	if err := c.SetDestination("787", at(2)); err != nil {
+		t.Fatal(err)
+	}
 	if err := c.AcceptRequotedOffers([]QuotedOffer{offer("r1", 1, TierStandard, at(50))}, at(10)); err != nil {
 		t.Fatal(err)
 	}
@@ -122,5 +125,22 @@ func TestAcceptRequotedOffersRejectsABadSet(t *testing.T) {
 		if len(c.Quote().Groups) != 2 {
 			t.Fatalf("%s: a refused set must leave the quote alone", name)
 		}
+	}
+}
+
+// PBT.md O1: a quote needs a destination (Restore refuses the snapshot otherwise), so the command refuses
+// the requote instead of storing a quote that bricks the cart.
+func TestAcceptRequotedOffersNeedsADestination(t *testing.T) {
+	c := withLine(t, newCart(t), "item-a", 1)
+	v := c.Version()
+	err := c.AcceptRequotedOffers([]QuotedOffer{offer("r1", 1, TierStandard, at(50))}, at(10))
+	if !errors.Is(err, ErrNoDestination) {
+		t.Fatalf("got %v, want ErrNoDestination", err)
+	}
+	if c.Quote() != nil || len(c.Selections()) != 0 || c.Version() != v {
+		t.Fatal("a refused requote must leave the cart alone")
+	}
+	if _, err := Restore(c.Snapshot()); err != nil {
+		t.Fatalf("the cart must stay loadable: %v", err)
 	}
 }

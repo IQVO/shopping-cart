@@ -113,3 +113,18 @@ func TestAcceptRequotedOffersNeverCallsDeliveryPromise(t *testing.T) {
 		t.Fatal("an empty set must be refused")
 	}
 }
+
+// PBT.md O1: without a destination the requote is refused and the cart stays loadable.
+func TestAcceptRequotedOffersNeedsADestinationAndKeepsTheCartLoadable(t *testing.T) {
+	e := newEnv(t)
+	e.stock(t, "sku-1", 1000)
+	c := e.add(t, e.newCart(t, "").CartID, "sku-1", 1)
+	_, err := usecases.AcceptRequotedOffers{Deps: e.deps}.Execute(context.Background(), c.CartID,
+		[]cart.QuotedOffer{offer("r1", 1, cart.TierNextDay, t0.Add(time.Hour))})
+	if !errors.Is(err, cart.ErrNoDestination) {
+		t.Fatalf("got %v, want ErrNoDestination", err)
+	}
+	if v, err := (usecases.GetCart{Deps: e.deps}).Execute(context.Background(), c.CartID); err != nil || v.DeliveryQuote != nil {
+		t.Fatalf("the cart must load without a quote: %+v %v", v, err)
+	}
+}
