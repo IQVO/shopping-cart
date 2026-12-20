@@ -49,6 +49,17 @@ All are in `internal/architecture` and run with `make arch-test`:
 Each sensor that scans source has a companion test (`...SensorBites`,
 `...FailsOnBadFixtures`) proving it fails on a bad fixture.
 
+## Model-based tests
+
+`PBT.md` (section "Model-based coverage") classifies every domain package and lists its property tests, following
+the fleet rule `.claude/rules/fleet/property-and-fuzz-testing.md`. The model-based rapid tests
+(`TestPropCartMatchesModel`, `TestIdempotencyKeyRouterModelProp`, `TestCartServiceModelProp`) each run random command
+sequences against an independent model and check every return, error, event and invariant, with a coverage twin
+(`TestPropCartModelCoverage`, `...ModelPropCoverage`) that fails when an action never ran. `make prop` runs every
+property test at 1000 checks per property (only the packages that import rapid). These tests are what `make mutation`
+and the `mutation-fast` job (one gremlins run per `./internal/domain/*/` package, `MUTATION_FAST_PKG`) measure;
+`MUTATION.md` records the per-package numbers.
+
 ## Make targets
 
 | Target | Runs | Notes |
