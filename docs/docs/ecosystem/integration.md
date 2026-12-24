@@ -43,7 +43,7 @@ security scheme. Every Kafka message is CloudEvents 1.0 in structured mode
   `Content-Type: application/json`, and the `Idempotency-Key` of the cart request
   forwarded, so a repeat inside the offers' TTL returns the same offers. The
   deployment value is `http://delivery-promise.warehouse-systems.svc.cluster.local:80`
-  in the kind cluster.
+  in the k3s cluster.
 - **Timeout:** `DELIVERY_PROMISE_TIMEOUT`, default `5s`; the answer is read up to
   1 MiB.
 - **Mapping:** only offers whose `state` is `QUOTED` (or empty) are kept; groups
@@ -124,7 +124,7 @@ unused by a sibling.
 
 `cmd/a2a` serves two read-only skills over the same use cases as the REST GETs.
 It calls no other context and contains no outbound A2A client; facts between
-contexts still travel only as CloudEvents on Kafka. In the kind cluster it is
+contexts still travel only as CloudEvents on Kafka. In the k3s cluster it is
 reached at `/api/a2a/shopping-cart` (the gateway rewrites the prefix to `/`).
 
 ## Absent edges

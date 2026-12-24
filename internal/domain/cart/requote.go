@@ -12,10 +12,15 @@ import (
 // the selection of its group, WITHOUT any call to delivery-promise (checkout
 // re-verifies each offer before authorizing). A group keeps the line numbers
 // of the previous quote's group of the same number; a single new group with
-// no predecessor spans every line. Raises no event.
+// no predecessor spans every line. Needs a destination, like QuoteDelivery
+// (ErrNoDestination): a quote without one is a snapshot Restore refuses.
+// Raises no event.
 func (c *Cart) AcceptRequotedOffers(offers []QuotedOffer, now time.Time) error {
 	if err := c.open(); err != nil {
 		return err
+	}
+	if c.destination == "" {
+		return ErrNoDestination // Restore refuses a quote without a destination (PBT.md O1)
 	}
 	if len(offers) == 0 {
 		return shared.Invalid("at least one requoted offer is required")
