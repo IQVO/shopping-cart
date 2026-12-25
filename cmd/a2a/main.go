@@ -172,7 +172,7 @@ func run(ctx context.Context) error {
 
 	srv := &http.Server{
 		Addr:              getenv("A2A_ADDR", ":8093"),
-		Handler:           newAgent(deps, cfg.agentURL, version),
+		Handler:           newAgent(deps, cfg.agentURL, version, logger, serviceName),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	return serveUntilSignal(ctx, logger, srv)

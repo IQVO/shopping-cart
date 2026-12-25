@@ -100,6 +100,7 @@ func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Even
 	res, problem := skill(ctx, deps, req.Arguments)
 	if problem != nil {
 		span.SetAttributes(attribute.Int("a2a.problem.status", problem.Status))
+		span.RecordError(errors.New(problem.Title))
 		if problem.Status >= 500 {
 			span.SetStatus(codes.Error, problem.Title)
 		}

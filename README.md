@@ -50,7 +50,8 @@ internal/
     outbox/                 transactional outbox
     views/                  read views
   adapters/
-    inbound/                http (chi), kafka (the three consumers), a2a, mcp, requestlog, scheduler
+    inbound/                http (chi), kafka (the three consumers), a2a, mcp, scheduler
+    httpobs/                the shared HTTP observability chain
     outbound/               postgres, kafka, outbox relay, telemetry, deliverypromise
                             (the one sibling client, ADR 0003), clock, ids, memory
                             (test doubles), repocontract

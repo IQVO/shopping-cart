@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -48,7 +49,7 @@ func newTestAgent(t *testing.T) (http.Handler, string) {
 		t.Fatal(err)
 	}
 	readOnly := usecases.Deps{Carts: store.Carts(), Items: store.Items(), Schedules: store.Schedules(), TaxTables: store.TaxTables(), Clock: clock, Currency: "USD"}
-	return newAgent(readOnly, testAgentURL, "test"), v.CartID
+	return newAgent(readOnly, testAgentURL, "test", slog.New(slog.DiscardHandler), "shopping-cart-a2a"), v.CartID
 }
 
 func TestRouter_HealthzServesOK(t *testing.T) {

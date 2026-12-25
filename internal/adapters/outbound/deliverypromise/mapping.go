@@ -1,6 +1,7 @@
 package deliverypromise
 
 import (
+	"context"
 	"sort"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 // groupNo, and its line numbers (1-based, cart order) are the cart lines whose
 // item appears in the group's offers. A group known only through a constraint
 // spans every line when it is the only group, else no known line.
-func (g *Gateway) toQuote(resp quoteResponse, lines []cart.Line) cart.DeliveryQuote {
+func (g *Gateway) toQuote(ctx context.Context, resp quoteResponse, lines []cart.Line) cart.DeliveryQuote {
 	groups := map[int]*cart.QuoteGroup{}
 	items := map[int]map[string]bool{}
 	var quotedAt time.Time
@@ -28,7 +29,7 @@ func (g *Gateway) toQuote(resp quoteResponse, lines []cart.Line) cart.DeliveryQu
 			continue
 		}
 		grp := ensure(o.GroupNo)
-		loc := g.zones.location(o.Window.TimeZone)
+		loc := g.zones.location(ctx, o.Window.TimeZone)
 		grp.Offers = append(grp.Offers, cart.QuotedOffer{
 			OfferID: o.OfferID, GroupNo: o.GroupNo, Tier: cart.Tier(o.Tier),
 			DeliverByEarliest: o.Window.Earliest.In(loc).Format(cart.DateLayout), DeliverByLatest: o.Window.Latest.In(loc).Format(cart.DateLayout),
