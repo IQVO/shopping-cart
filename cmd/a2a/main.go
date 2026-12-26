@@ -46,6 +46,7 @@ import (
 	"github.com/IQVO/shopping-cart/internal/adapters/outbound/clock"
 	"github.com/IQVO/shopping-cart/internal/adapters/outbound/postgres"
 	"github.com/IQVO/shopping-cart/internal/adapters/outbound/telemetry"
+	"github.com/IQVO/shopping-cart/internal/application/errdesc"
 	"github.com/IQVO/shopping-cart/internal/application/usecases"
 	"github.com/IQVO/shopping-cart/internal/bootretry"
 )
@@ -127,7 +128,7 @@ func loadBootConfig(env func(string) string) (bootConfig, error) {
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("a2a agent exited with error", "error", err)
+		slog.Error("a2a agent exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
