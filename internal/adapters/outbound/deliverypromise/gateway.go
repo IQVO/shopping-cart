@@ -18,6 +18,7 @@ import (
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
+	"github.com/IQVO/shopping-cart/internal/application/errdesc"
 	"github.com/IQVO/shopping-cart/internal/application/ports"
 	"github.com/IQVO/shopping-cart/internal/domain/cart"
 )
@@ -167,7 +168,7 @@ func (g *Gateway) post(ctx context.Context, key string, body, out any) error {
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
 		if err := json.Unmarshal(payload, out); err != nil {
-			return fmt.Errorf("%w: undecodable response: %w", ports.ErrDeliveryPromiseUnavailable, err)
+			return fmt.Errorf("%w: undecodable response: %s", ports.ErrDeliveryPromiseUnavailable, errdesc.JSON(err))
 		}
 		return nil
 	case resp.StatusCode >= 400 && resp.StatusCode < 500:

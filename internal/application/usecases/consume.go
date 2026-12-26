@@ -153,7 +153,7 @@ func (c Consumer) ApplyDeliveryChargeScheduleChanged(ctx context.Context, m Meta
 		tier := cart.Tier(t.Tier)
 		// The pricing contract names the four classic tiers; CONSOLIDATED is not one of them.
 		if !tier.Valid() || tier == cart.TierConsolidated || t.ChargeMinor < 0 || t.FreeOverMinor < 0 {
-			return shared.Invalid("tier %q or its amounts are invalid", t.Tier)
+			return shared.Invalid("a tier or its amounts are invalid")
 		}
 		tiers[tier] = estimate.TierCharge{ChargeMinor: t.ChargeMinor, FreeOverMinor: t.FreeOverMinor}
 	}
@@ -172,7 +172,7 @@ func (c Consumer) ApplyTaxTableChanged(ctx context.Context, m Meta, in TaxTableC
 	bands := make([]estimate.TaxBand, 0, len(in.Bands))
 	for _, b := range in.Bands {
 		if b.PostalPrefixFrom == "" || b.PostalPrefixTo < b.PostalPrefixFrom || b.RateBasisPoints < 0 {
-			return shared.Invalid("band %q-%q is invalid", b.PostalPrefixFrom, b.PostalPrefixTo)
+			return shared.Invalid("a tax band is invalid")
 		}
 		bands = append(bands, estimate.TaxBand{From: b.PostalPrefixFrom, To: b.PostalPrefixTo, RateBasisPoints: b.RateBasisPoints})
 	}
