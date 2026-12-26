@@ -85,7 +85,7 @@ so none of those variables apply to it. A missing `DATABASE_URL` and a bad
 | `OTEL_SERVICE_NAME` | `shopping-cart-mcp` | no | `service.name` of spans and metrics. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `localhost:4317` | no | OTLP/gRPC endpoint of the Collector. |
 | `SERVICE_VERSION` | `dev` | no | `service.version` resource attribute, also logged at boot. |
-| `ENVIRONMENT` | `local` | no | `deployment.environment.name` resource attribute (read by `telemetry.Setup`; the chart does not render it for any component). |
+| `ENVIRONMENT` | `local` | no | `deployment.environment.name` resource attribute (read by `telemetry.Setup`; the chart renders it from `environment`). |
 
 ## Helm values to environment
 

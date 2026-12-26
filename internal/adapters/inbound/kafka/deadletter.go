@@ -15,6 +15,12 @@ import (
 	"time"
 
 	kafkago "github.com/segmentio/kafka-go"
+
+	"github.com/IQVO/shopping-cart/internal/application/errdesc"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // DLQSuffix is appended to a consumed topic to name its dead-letter topic
@@ -36,7 +42,16 @@ const (
 
 // writeDLQ publishes msg, retrying (bounded) while the auto-created DLQ topic
 // has no leader yet. Any other error, or exhausting the budget, is returned.
-func writeDLQ(ctx context.Context, w DeadLetterWriter, msg kafkago.Message) error {
+func writeDLQ(ctx context.Context, w DeadLetterWriter, msg kafkago.Message) (retErr error) {
+	ctx, span := startDLQSpan(ctx, msg)
+	defer func() {
+		if retErr != nil && !errors.Is(retErr, context.Canceled) {
+			span.RecordError(retErr)
+			span.SetStatus(codes.Error, retErr.Error())
+		}
+		span.End()
+	}()
+
 	var err error
 	for attempt := 0; attempt < dlqTopicReadyAttempts; attempt++ {
 		if err = w.WriteMessages(ctx, msg); err == nil || !isTopicNotReady(err) {
@@ -109,8 +124,24 @@ func publishDeadLetter(ctx context.Context, w DeadLetterWriter, dlqTopic string,
 		kafkago.Header{Key: "x-dlq-source-topic", Value: []byte(msg.Topic)},
 		kafkago.Header{Key: "x-dlq-source-partition", Value: []byte(strconv.Itoa(msg.Partition))},
 		kafkago.Header{Key: "x-dlq-source-offset", Value: []byte(strconv.FormatInt(msg.Offset, 10))},
-		kafkago.Header{Key: "x-dlq-error", Value: []byte(cause.Error())},
+		kafkago.Header{Key: "x-dlq-error", Value: []byte(errdesc.Safe(cause))},
 		kafkago.Header{Key: "x-dlq-failed-at", Value: []byte(time.Now().UTC().Format(time.RFC3339))},
 	)
 	return writeDLQ(ctx, w, kafkago.Message{Topic: dlqTopic, Key: msg.Key, Value: msg.Value, Headers: headers})
+}
+
+// startDLQSpan starts the one producer span of a dead-letter publish. Its
+// parent is the trace context the dead-lettered message already carries, and
+// the headers are written unchanged, so a replay keeps the original parent.
+func startDLQSpan(ctx context.Context, msg kafkago.Message) (context.Context, trace.Span) {
+	return otel.Tracer(consumerTracerName).Start(
+		otel.GetTextMapPropagator().Extract(ctx, headerCarrier{headers: msg.Headers}),
+		"kafka.publish "+msg.Topic,
+		trace.WithSpanKind(trace.SpanKindProducer),
+		trace.WithAttributes(
+			semconv.MessagingSystemKafka,
+			semconv.MessagingDestinationName(msg.Topic),
+			semconv.MessagingOperationName("publish"),
+		),
+	)
 }

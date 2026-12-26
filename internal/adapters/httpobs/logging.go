@@ -1,9 +1,8 @@
-// Package requestlog is the access-log middleware shared by every chi router of
-// this service (the REST adapter and cmd/mcp). It lives in its own package
-// because the MCP binary may not import the REST adapter
-// (internal/architecture's TestMCPServerIsReadOnly) yet must log requests the
-// same way.
-package requestlog
+// Package httpobs is the standard HTTP observability chain shared by every
+// HTTP composition root (REST, MCP, A2A). It lives outside the REST adapter
+// because cmd/mcp and cmd/a2a may not import that adapter
+// (internal/architecture's read-only fitness tests).
+package httpobs
 
 import (
 	"log/slog"
@@ -28,7 +27,7 @@ var quietPaths = map[string]bool{"/healthz": true, "/readyz": true}
 // logged at ERROR, a 4xx at WARN, everything else at INFO. /healthz and
 // /readyz are skipped.
 //
-// Mount it AFTER otelchi so the request context already carries the server
+// UseObservability mounts it after otelchi, so the request context already carries the server
 // span: the *Context logger variants hand that context to the slog handler,
 // which stamps trace_id and span_id on the record.
 func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {

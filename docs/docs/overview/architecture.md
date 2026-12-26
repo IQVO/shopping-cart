@@ -28,7 +28,7 @@ module, and only `cmd/` wires the layers together. Everything on this page is on
 | Inbound adapter | `internal/adapters/inbound/scheduler` | Timer-driven jobs that call the `AbandonInactive` and `PurgeAbandonedCarts` use cases in batches of 200. |
 | Inbound adapter | `internal/adapters/inbound/a2a` | The A2A skills `get_cart` and `list_shopper_carts`, the Agent Card, strict skill-request parsing. Read-only; depends on application and domain only. |
 | Inbound adapter | `internal/adapters/inbound/mcp` | The MCP tools `get_cart` and `list_shopper_carts` (authority L1), the cart resource and the `review_cart` prompt over the stateless Streamable HTTP handler ([ADR 0009](/docs/adr/0009-read-only-mcp-server)). Read-only; depends on application and domain only, and only `cmd/mcp` imports it. |
-| Inbound adapter | `internal/adapters/inbound/requestlog` | The access-log middleware (method, route pattern, status, duration, request id). |
+| HTTP observability | `internal/adapters/httpobs` | The HTTP chain of every router: span, request metrics, access log (method, route pattern, status, duration, request id), recovery. |
 | Outbound adapter | `internal/adapters/outbound/postgres` | pgxpool repositories (`carts`, read models, inbox, idempotency, outbox), the unit of work (`pgtx`), embedded migrations (`migrate.go`), trace-header injection into outbox rows. |
 | Outbound adapter | `internal/adapters/outbound/kafka` | The CloudEvents `Encoder` for the four published events, `NewWriter` (acks from all replicas, hash balancer, no fixed topic), the relay `Sink`, `BrokerCheck` (the Kafka half of `/readyz`). |
 | Outbound adapter | `internal/adapters/outbound/outbox` | The relay loop that drains `outbox_events` to the sink. |
