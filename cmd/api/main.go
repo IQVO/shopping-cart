@@ -58,6 +58,7 @@ import (
 	outboxrelay "github.com/IQVO/shopping-cart/internal/adapters/outbound/outbox"
 	"github.com/IQVO/shopping-cart/internal/adapters/outbound/postgres"
 	"github.com/IQVO/shopping-cart/internal/adapters/outbound/telemetry"
+	"github.com/IQVO/shopping-cart/internal/application/errdesc"
 	"github.com/IQVO/shopping-cart/internal/application/ports"
 	"github.com/IQVO/shopping-cart/internal/application/usecases"
 	"github.com/IQVO/shopping-cart/internal/bootretry"
@@ -76,7 +77,7 @@ const DefaultShutdownDrainDelay = 5 * time.Second
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("service exited with error", "error", err)
+		slog.Error("service exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
@@ -241,7 +242,7 @@ func startConsumers(ad adapters, rt runtimeEnv, logger *slog.Logger) ([]*worker,
 			defer close(w.done)
 			logger.Info("consumer running", "consumer", consumer.Name, "topic", consumer.Topic, "group_id", group, "brokers", rt.brokers)
 			if err := consumer.Run(ctx); !errors.Is(err, context.Canceled) {
-				logger.Error("consumer stopped", "consumer", consumer.Name, "error", err)
+				logger.Error("consumer stopped", "consumer", consumer.Name, "error", errdesc.Safe(err))
 			}
 		}()
 	}
@@ -272,7 +273,7 @@ func startOutboxRelay(store outboxrelay.Store, brokers []string, logger *slog.Lo
 		}()
 		logger.Info("outbox relay running", "interval", interval, "max_attempts", maxAttempts, "topic", outboundkafka.Topic)
 		if err := relay.Run(ctx); !errors.Is(err, context.Canceled) {
-			logger.Error("outbox relay stopped", "error", err)
+			logger.Error("outbox relay stopped", "error", errdesc.Safe(err))
 		}
 	}()
 	return w, stop
@@ -381,7 +382,7 @@ func startSchedulers(d usecases.Deps, keys ports.IdempotencyStore, logger *slog.
 			defer close(w.done)
 			logger.Info("scheduler running", "job", job.Name, "interval", job.Interval.String())
 			if err := job.Run(ctx); !errors.Is(err, context.Canceled) {
-				logger.Error("scheduler stopped", "job", job.Name, "error", err)
+				logger.Error("scheduler stopped", "job", job.Name, "error", errdesc.Safe(err))
 			}
 		}()
 	}
