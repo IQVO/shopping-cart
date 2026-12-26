@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	kafkago "github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/IQVO/shopping-cart/internal/adapters/kafka/cloudevents"
 	"github.com/IQVO/shopping-cart/internal/application/outbox"
@@ -145,12 +147,25 @@ type Writer interface {
 type Sink struct{ W Writer }
 
 // Send writes msgs, in order, and returns when the broker acknowledged them.
+// Each message gets one "kafka.publish <topic>" producer span, a child of the
+// trace context stored with its outbox row, and carries that span's context in
+// its headers.
 func (s Sink) Send(ctx context.Context, msgs ...outbox.Message) error {
 	out := make([]kafkago.Message, len(msgs))
+	spans := make([]trace.Span, len(msgs))
 	for i, m := range msgs {
 		out[i] = kafkago.Message{Topic: m.Topic, Key: m.Key, Value: m.Value, Headers: Headers(m.Headers)}
+		spans[i] = startPublishSpan(ctx, &out[i])
 	}
-	if err := s.W.WriteMessages(ctx, out...); err != nil {
+	err := s.W.WriteMessages(ctx, out...)
+	for _, span := range spans {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+		}
+		span.End()
+	}
+	if err != nil {
 		return fmt.Errorf("write %d messages to kafka: %w", len(out), err)
 	}
 	return nil

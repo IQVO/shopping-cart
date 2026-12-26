@@ -275,7 +275,8 @@ mcp_full="$(helm template "$release" "$chart_dir" "${base[@]}" "${everything[@]}
 for var in $mcp_vars $mcp_required; do
   grep -q "name: $var\$" <<<"$mcp_full" || fail "the mcp Deployment does not render $var, which cmd/mcp reads"
 done
-mcp_known=" $(tr '\n' ' ' <<<"$mcp_vars") "
+# ENVIRONMENT is read by telemetry.Setup, not by a literal in cmd/mcp.
+mcp_known=" $(tr '\n' ' ' <<<"$mcp_vars") ENVIRONMENT "
 while read -r name; do
   [[ "$mcp_known" == *" $name "* ]] || fail "the mcp Deployment renders $name, which cmd/mcp does not read"
 done < <(grep -oE '^ +- name: [A-Z][A-Z0-9_]+$' <<<"$mcp_full" | awk '{print $3}' | sort -u)
@@ -365,5 +366,23 @@ grep -q 'app.kubernetes.io/component: mcp$' <<<"$together" || fail "the full ren
 [[ "$(grep -c '^kind: Deployment' <<<"$together")" == 3 ]] || fail "the full render must carry exactly the api, a2a and mcp Deployments"
 [[ "$(grep -c '^kind: Service$' <<<"$together")" == 3 ]] || fail "the full render must carry exactly the api, a2a and mcp Services"
 [[ "$(grep -c '^kind: HTTPRoute' <<<"$together")" == 3 ]] || fail "the full render must carry the api, a2a and mcp HTTPRoutes"
+
+# --- observability standard v2 (ADR 0012) --------------------------------------
+# Every component gets the OTLP endpoint, its own service name, the version and
+# the environment.
+obs_args=(--set a2a.enabled=true --set mcp.enabled=true --set environment=obs-test --set image.tag=9.9.9)
+for component in deployment:shopping-cart mcp-deployment:shopping-cart-mcp a2a-deployment:shopping-cart-a2a; do
+  template="${component%%:*}.yaml"
+  rendered="$(helm template "$release" "$chart_dir" "${base[@]}" "${obs_args[@]}" --show-only "templates/$template")"
+  [[ "$(env_value "$rendered" OTEL_EXPORTER_OTLP_ENDPOINT || true)" == "otel-collector.observability.svc.cluster.local:4317" ]] || fail "$template: OTEL_EXPORTER_OTLP_ENDPOINT missing"
+  [[ "$(env_value "$rendered" OTEL_SERVICE_NAME || true)" == "${component##*:}" ]] || fail "$template: OTEL_SERVICE_NAME is not ${component##*:}"
+  [[ "$(env_value "$rendered" SERVICE_VERSION || true)" == "9.9.9" ]] || fail "$template: SERVICE_VERSION missing"
+  [[ "$(env_value "$rendered" ENVIRONMENT || true)" == "obs-test" ]] || fail "$template: ENVIRONMENT (deployment.environment.name) missing"
+done
+# The colocated agents pod keeps both containers' telemetry env.
+agents="$(helm template "$release" "$chart_dir" "${base[@]}" "${obs_args[@]}" --set agents.colocate=true --show-only templates/agents-deployment.yaml)"
+for var in OTEL_EXPORTER_OTLP_ENDPOINT OTEL_SERVICE_NAME SERVICE_VERSION ENVIRONMENT; do
+  [[ "$(grep -c "name: $var\$" <<<"$agents")" == "2" ]] || fail "agents-deployment.yaml: $var must be set on both containers"
+done
 
 echo "PASS: shopping-cart chart render assertions"

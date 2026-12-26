@@ -5,6 +5,10 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/IQVO/shopping-cart/internal/application/usecases"
 	"github.com/IQVO/shopping-cart/internal/domain/cart"
@@ -19,6 +23,9 @@ type Deps struct {
 	GetCart   usecases.GetCart
 	ListCarts usecases.ListCarts
 }
+
+// tracerName is the OTel instrumentation scope for MCP tool spans.
+const tracerName = "github.com/IQVO/shopping-cart/internal/adapters/inbound/mcp"
 
 const (
 	// maxCartIDLength mirrors the REST adapter's bound on a path identifier: a
@@ -88,8 +95,14 @@ func addTool[In, Out any](
 	handle func(context.Context, In) (Out, error),
 ) {
 	mcp.AddTool(server, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		ctx, span := otel.Tracer(tracerName).Start(ctx, "mcp.tool "+tool.Name,
+			trace.WithAttributes(attribute.String("mcp.tool.name", tool.Name)))
+		defer span.End()
+
 		out, err := handle(ctx, in)
 		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
 			var zero Out
 			return nil, zero, err
 		}

@@ -83,7 +83,7 @@ func TestA2AReadsFromRealPostgresAndWritesNothing(t *testing.T) {
 		t.Fatal("the seed should have written outbox rows; the test would prove nothing")
 	}
 
-	srv := httptest.NewServer(newAgent(deps, testAgentURL, "itest"))
+	srv := httptest.NewServer(newAgent(deps, testAgentURL, "itest", slog.New(slog.DiscardHandler), "shopping-cart-a2a"))
 	t.Cleanup(srv.Close)
 	rest := inboundhttp.NewRouter(&inboundhttp.Server{GetCart: usecases.GetCart{Deps: deps}, ListCarts: usecases.ListCarts{Deps: deps}}, quiet, "")
 	client := clientFor(t, srv.URL+"/a2a")

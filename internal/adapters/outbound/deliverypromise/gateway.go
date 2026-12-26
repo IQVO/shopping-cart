@@ -16,6 +16,9 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+
+	"github.com/IQVO/shopping-cart/internal/application/errdesc"
 	"github.com/IQVO/shopping-cart/internal/application/ports"
 	"github.com/IQVO/shopping-cart/internal/domain/cart"
 )
@@ -62,7 +65,11 @@ func New(baseURL string, client *http.Client, now func() time.Time, opts ...Opti
 	if now == nil {
 		now = time.Now
 	}
-	g := &Gateway{base: strings.TrimRight(baseURL, "/"), client: client, now: now, logger: slog.Default()}
+	// Every call gets a client span and carries the W3C trace context. The
+	// caller's client is copied, never mutated.
+	traced := *client
+	traced.Transport = otelhttp.NewTransport(client.Transport)
+	g := &Gateway{base: strings.TrimRight(baseURL, "/"), client: &traced, now: now, logger: slog.Default()}
 	for _, opt := range opts {
 		opt(g)
 	}
@@ -130,7 +137,7 @@ func (g *Gateway) Quote(ctx context.Context, idempotencyKey, destination string,
 	if err := g.post(ctx, idempotencyKey, req, &resp); err != nil {
 		return cart.DeliveryQuote{}, err
 	}
-	return g.toQuote(resp, lines), nil
+	return g.toQuote(ctx, resp, lines), nil
 }
 
 // post sends the JSON request and decodes a 2xx answer into out. A transport
@@ -161,7 +168,7 @@ func (g *Gateway) post(ctx context.Context, key string, body, out any) error {
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
 		if err := json.Unmarshal(payload, out); err != nil {
-			return fmt.Errorf("%w: undecodable response: %w", ports.ErrDeliveryPromiseUnavailable, err)
+			return fmt.Errorf("%w: undecodable response: %s", ports.ErrDeliveryPromiseUnavailable, errdesc.JSON(err))
 		}
 		return nil
 	case resp.StatusCode >= 400 && resp.StatusCode < 500:

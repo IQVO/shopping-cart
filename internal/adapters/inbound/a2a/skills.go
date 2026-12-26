@@ -16,6 +16,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
+	"github.com/IQVO/shopping-cart/internal/application/errdesc"
 	"github.com/IQVO/shopping-cart/internal/application/pagination"
 	"github.com/IQVO/shopping-cart/internal/application/ports"
 	"github.com/IQVO/shopping-cart/internal/domain/cart"
@@ -100,6 +101,7 @@ func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Even
 	res, problem := skill(ctx, deps, req.Arguments)
 	if problem != nil {
 		span.SetAttributes(attribute.Int("a2a.problem.status", problem.Status))
+		span.RecordError(errors.New(problem.Title))
 		if problem.Status >= 500 {
 			span.SetStatus(codes.Error, problem.Title)
 		}
@@ -257,6 +259,6 @@ func problemFromUseCase(ctx context.Context, skill string, err error, cartID str
 	if errors.Is(err, ports.ErrNotFound) {
 		return problemCartNotFound(cartID)
 	}
-	slog.ErrorContext(ctx, "a2a skill failed", "skill", logReplacer.Replace(skill), "error", logReplacer.Replace(err.Error()))
+	slog.ErrorContext(ctx, "a2a skill failed", "skill", logReplacer.Replace(skill), "error", logReplacer.Replace(errdesc.Safe(err)))
 	return problemInternal()
 }

@@ -7,13 +7,14 @@ description: "Metrics, traces and logs of Shopping Cart: every OpenTelemetry ins
 
 # Observability
 
-Shopping Cart follows the fleet observability standard (ADR 0005): structured
+Shopping Cart follows the fleet observability standard (ADR 0005, ADR 0012): structured
 JSON logs on stdout, OpenTelemetry traces and metrics exported over OTLP/gRPC,
 and trace-correlated log lines. All three binaries (`cmd/api`, `cmd/a2a` and `cmd/mcp`) call
-`telemetry.Setup` (`internal/adapters/outbound/telemetry/telemetry.go`); only
-`cmd/api` has the consumer and business instrumentation, and `cmd/mcp` has the
-same HTTP middleware order as the REST router (request id, otelchi server span,
-request-duration histogram, request log, recoverer) in front of the MCP handler.
+`telemetry.Setup` (`internal/adapters/outbound/telemetry/telemetry.go`) and serve
+HTTP behind the same chain (`internal/adapters/httpobs`: request id, otelchi
+server span, request-duration and active-request metrics, request log,
+recoverer), which leaves `/healthz` and `/readyz` out of spans, metrics and logs.
+Only `cmd/api` has the consumer and business instrumentation.
 
 ## Exporter
 
@@ -44,7 +45,7 @@ Go runtime collector register.
 | Instrument | Type | Unit | Attributes | Where | Meaning |
 | --- | --- | --- | --- | --- | --- |
 | `cart.lines.added` | Int64 counter | `{line}` | `outcome` (`added` or `rejected`); `reason` (only when `rejected`) | `cmd/api`, `internal/adapters/outbound/telemetry/cart_metrics.go`, meter `github.com/IQVO/shopping-cart` | Every `AddLine` attempt by outcome. `reason` is the REST problem slug: `item-not-purchasable`, `quantity-out-of-range`, `too-many-lines`, `cart-closed`, `not-found`, `concurrent-update`, `validation-failed`, or `internal-error` for anything else (`internal/application/usecases/cart_metrics.go`) |
-| `http.server.request.duration` | Float64 histogram | `s` | `http.method`, `http.scheme`, `http.route` | `cmd/api` and `cmd/mcp`, `otelchimetric` middleware | Duration of every request, route label is the chi pattern (`/carts/{cartId}` on the API; `/mcp` and `/healthz` on `cmd/mcp`), never the raw path. Buckets 5 ms to 10 s |
+| `http.server.request.duration` | Float64 histogram | `s` | `http.method`, `http.scheme`, `http.route` | all three binaries, `otelchimetric` middleware | Duration of every request, route label is the chi pattern (`/carts/{cartId}` on the API; `/mcp` on `cmd/mcp`), never the raw path. Buckets 5 ms to 10 s |
 | Go runtime metrics (goroutines, memory, GC) | gauges and counters | per instrument | none | `cmd/api`, `cmd/a2a` and `cmd/mcp`, `go.opentelemetry.io/contrib/instrumentation/runtime` | `runtime.Start` on the same MeterProvider; the dashboard charts the goroutine count and memory used |
 
 The first panel to read is the business counter: a falling `added` share with a
@@ -55,16 +56,20 @@ or empty (see [Troubleshooting](/docs/operations/troubleshooting)); a rising
 counter as `cart_lines_added_total`.
 
 There is no `/metrics` endpoint and no Prometheus scrape of the pod: metrics
-leave through OTLP only. `cmd/a2a` registers no metric of its own and has no
-HTTP duration histogram; `cmd/mcp` registers no metric of its own either, only
-the HTTP duration histogram of its router.
+leave through OTLP only. `cmd/a2a` and `cmd/mcp` register no metric of their
+own, only the HTTP metrics of their router. Every pool also reports the
+`pgxpool.*` statistics of `otelpgx`.
 
 ## Traces
 
 | Span | Kind | Created by | Attributes |
 | --- | --- | --- | --- |
-| `<METHOD> <route pattern>` (for example `POST /carts/{cartId}/lines`) | server | `otelchi` middleware on the `cmd/api` router | `http.route`, `http.status_code`, plus the otelchi defaults. One span name per route, not per cart id |
-| `<METHOD> <route pattern>` (for example `POST /mcp`) | server | `otelchi` middleware on the `cmd/mcp` router, service name `shopping-cart-mcp` | `http.route`, `http.status_code`, plus the otelchi defaults. No per-tool span: the MCP handler adds none |
+| `<METHOD> <route pattern>` (for example `POST /carts/{cartId}/lines`) | server | `otelchi` middleware on the `cmd/api` and `cmd/a2a` routers | `http.route`, `http.status_code`, plus the otelchi defaults. One span name per route, not per cart id |
+| `<METHOD> <route pattern>` (for example `POST /mcp`) | server | `otelchi` middleware on the `cmd/mcp` router, service name `shopping-cart-mcp` | `http.route`, `http.status_code`, plus the otelchi defaults. One span name per route |
+| `mcp.tool <name>` | internal | `internal/adapters/inbound/mcp/tools.go`, one per tool call | `mcp.tool.name`; a tool error is recorded and sets status `Error` |
+| HTTP client span | client | `otelhttp` transport of the delivery-promise gateway | the otelhttp defaults; the request carries `traceparent` |
+| Postgres query spans | client | `otelpgx` tracer on every pool, only under a parent span | statement text, never bound values |
+| `kafka.publish <topic>` | producer | the relay sink, one per message (and one per dead-letter publish) | `messaging.system=kafka`, `messaging.destination.name`, `messaging.operation.name=publish`; a failed write sets status `Error` |
 | `<topic> process` (for example `retailnetwork.pricing.events process`) | consumer | `internal/adapters/inbound/kafka/tracing.go`, one per handling attempt | `messaging.system=kafka`, `messaging.destination.name`, `messaging.operation.name=process`; an error is recorded on the span and sets status `Error` |
 | `a2a.skill <skill>` (`get_cart`, `list_shopper_carts`) | internal | `internal/adapters/inbound/a2a/skills.go`, only for a known skill | `a2a.skill`; `a2a.problem.status` when the skill answered a problem, status `Error` when that status is 5xx |
 
@@ -73,7 +78,8 @@ Trace context travels across Kafka in both directions:
 - **Out.** When an event is appended to the outbox, the active span context is
   injected as `traceparent`/`tracestate` into the row's headers, in the same
   transaction (`internal/adapters/outbound/postgres/outbox_trace.go`). The relay
-  publishes them as ordinary Kafka headers, so a consumer of
+  starts a producer span under that context and sends the producer span's own
+  context in the headers, so a consumer of
   `retailnetwork.shopping-cart.analytics` can continue the trace of the request
   that added the line.
 - **In.** The consumers extract `traceparent` from the message headers, so a
